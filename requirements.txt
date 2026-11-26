@@ -1,6 +1,7 @@
 httpx==0.28.1
 beautifulsoup4==4.13.4
 psycopg[binary]==3.2.9
+dbt-core==1.12.7
 dbt-postgres==1.9.1
 streamlit==1.45.1
 plotly==6.1.2

@@ -37,5 +37,10 @@ jobs:
         run: cp .env.example .env && docker compose config --quiet
       - name: Build runtime images
         run: docker compose build pipeline airflow
+      - name: Test Compose bootstrap and dashboard reader
+        run: |
+          docker compose -f docker-compose.yml -f .github/compose-ci.yml up -d postgres
+          docker compose -f docker-compose.yml -f .github/compose-ci.yml run --rm pipeline python -m scraper.main --fixture tests/fixtures/hockey_page.html
+          docker compose -f docker-compose.yml -f .github/compose-ci.yml run --rm dashboard python -c "from scraper.load import connect; c=connect(); assert c.execute('SELECT count(*) FROM marts.fct_team_seasons').fetchone()[0] == 25; c.execute('SELECT * FROM ops.pipeline_runs')"
       - name: Validate Airflow DAG
-        run: docker compose run --rm --no-deps airflow python -c "from airflow.models import DagBag; b=DagBag('/opt/hockey/airflow/dags'); assert not b.import_errors, b.import_errors; assert 'hockey_pipeline' in b.dags"
+        run: docker compose -f docker-compose.yml -f .github/compose-ci.yml run --rm airflow python -c "from airflow.models import DagBag; b=DagBag('/opt/hockey/airflow/dags'); assert not b.import_errors, b.import_errors; assert 'hockey_pipeline' in b.dags"
