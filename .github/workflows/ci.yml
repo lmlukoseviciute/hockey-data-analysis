@@ -42,5 +42,8 @@ jobs:
           docker compose -f docker-compose.yml -f .github/compose-ci.yml up -d postgres
           docker compose -f docker-compose.yml -f .github/compose-ci.yml run --rm pipeline python -m scraper.main --fixture tests/fixtures/hockey_page.html
           docker compose -f docker-compose.yml -f .github/compose-ci.yml run --rm dashboard python -c "from scraper.load import connect; c=connect(); assert c.execute('SELECT count(*) FROM marts.fct_team_seasons').fetchone()[0] == 25; c.execute('SELECT * FROM ops.pipeline_runs')"
+      - name: Test isolated Airflow pipeline environment
+        run: |
+          docker compose -f docker-compose.yml -f .github/compose-ci.yml run --rm airflow bash -c 'airflow db migrate && export PATH=/opt/airflow/hockey-venv/bin:$PATH && cd /opt/hockey && python -m scraper.main --fixture tests/fixtures/hockey_page.html'
       - name: Validate Airflow DAG
         run: docker compose -f docker-compose.yml -f .github/compose-ci.yml run --rm airflow python -c "from airflow.models import DagBag; b=DagBag('/opt/hockey/airflow/dags'); assert not b.import_errors, b.import_errors; assert 'hockey_pipeline' in b.dags"

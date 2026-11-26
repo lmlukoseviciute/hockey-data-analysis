@@ -1,14 +1,21 @@
 from datetime import datetime, timedelta
 import uuid
+import os
+import subprocess
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 
 
 def execute_pipeline(**context):
-    from scraper.main import run
-
     run_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "hockey:" + context["run_id"]))
-    run(run_id)
+    env = os.environ.copy()
+    env["PATH"] = "/opt/airflow/hockey-venv/bin:" + env["PATH"]
+    subprocess.run(
+        ["/opt/airflow/hockey-venv/bin/python", "-m", "scraper.main", "--run-id", run_id],
+        cwd="/opt/hockey",
+        env=env,
+        check=True,
+    )
 
 
 with DAG(

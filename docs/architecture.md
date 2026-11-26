@@ -11,3 +11,5 @@ The run UUID is passed explicitly to dbt. Source values are type-converted, whit
 The first release uses full table rebuilds because the dataset is small. dbt models are not atomically promoted together. For production, build run-specific tables, test them, then switch published views in one transaction. Add per-service database privileges, versioned migrations, durable log storage and secret management before external deployment.
 
 Streamlit provides the immediately usable dashboard. Metabase remains optional for practising BI tool connections. All persistent application storage uses PostgreSQL.
+
+Airflow invokes the pipeline through a dedicated virtual environment inside its container. This isolates dbt and dashboard dependencies from Airflow dependencies while retaining the same tested pipeline code.
