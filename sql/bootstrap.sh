@@ -9,6 +9,6 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname hockey_analytics -f
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname hockey_analytics -v pass="$POSTGRES_PASSWORD" <<'SQL'
 CREATE ROLE dashboard_reader LOGIN PASSWORD :'pass';
 GRANT CONNECT ON DATABASE hockey_analytics TO dashboard_reader;
-GRANT USAGE ON SCHEMA ops TO dashboard_reader;
+GRANT USAGE ON SCHEMA ops, marts TO dashboard_reader;
 GRANT SELECT ON ops.pipeline_runs TO dashboard_reader;
 SQL
