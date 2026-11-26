@@ -1,0 +1,29 @@
+version: 2
+models:
+  - name: stg_team_seasons
+    description: Cleaned team-season records for an explicitly selected complete ingestion.
+    columns:
+      - name: team_name
+        data_tests: [not_null]
+      - name: season_year
+        data_tests: [not_null]
+  - name: dim_teams
+    description: Source team labels, not verified historical franchises.
+    columns:
+      - name: team_id
+        data_tests: [unique, not_null]
+  - name: fct_team_seasons
+    description: One observation per source team label and season.
+    columns:
+      - name: team_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_teams')
+              field: team_id
+      - name: win_pct
+        data_tests: [not_null]
+  - name: team_performance_summary
+    columns:
+      - name: team_id
+        data_tests: [unique, not_null]

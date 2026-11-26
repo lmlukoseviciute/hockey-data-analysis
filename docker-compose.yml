@@ -1,0 +1,68 @@
+x-pg-env: &pg-env
+  PGHOST: postgres
+  PGPORT: '5432'
+  PGDATABASE: hockey_analytics
+  PGUSER: postgres
+  PGPASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+services:
+  postgres:
+    image: postgres:16.8
+    environment:
+      POSTGRES_DB: hockey_analytics
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/bootstrap.sh:/docker-entrypoint-initdb.d/bootstrap.sh:ro
+      - ./sql/init_database.sql:/schema/init_database.sql:ro
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U postgres -d hockey_analytics"]
+      interval: 5s
+      retries: 20
+  pipeline:
+    build: .
+    environment: *pg-env
+    depends_on:
+      postgres: {condition: service_healthy}
+    profiles: [tools]
+  dashboard:
+    build: .
+    environment:
+      <<: *pg-env
+      PGUSER: dashboard_reader
+    command: [streamlit, run, dashboards/app.py, --server.address=0.0.0.0, --server.port=8501]
+    ports: ["127.0.0.1:8501:8501"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    profiles: [orchestration]
+    environment:
+      <<: *pg-env
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://postgres:${POSTGRES_PASSWORD}@postgres/airflow_metadata
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'false'
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/hockey/airflow/dags
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-airflow_local_password}
+    command: [bash, /opt/hockey/airflow/start.sh]
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      postgres: {condition: service_healthy}
+  metabase:
+    image: metabase/metabase:v0.54.8
+    profiles: [metabase]
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: postgres
+      MB_DB_PORT: '5432'
+      MB_DB_DBNAME: metabase_app
+      MB_DB_USER: postgres
+      MB_DB_PASS: ${POSTGRES_PASSWORD}
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+volumes:
+  postgres_data:

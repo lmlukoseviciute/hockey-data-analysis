@@ -1,0 +1,41 @@
+name: Pipeline checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16.8
+        env:
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: hockey_analytics
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: ci_password
+      PGDATABASE: hockey_analytics
+      TEST_DATABASE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -q
+      - run: python -m scraper.main --fixture tests/fixtures/hockey_page.html
+      - name: Dashboard smoke test
+        run: DASHBOARD_TEST=1 python -m pytest tests/test_dashboard.py -q
+      - name: Validate Docker configuration
+        run: cp .env.example .env && docker compose config --quiet
+      - name: Build runtime images
+        run: docker compose build pipeline airflow
+      - name: Validate Airflow DAG
+        run: docker compose run --rm --no-deps airflow python -c "from airflow.models import DagBag; b=DagBag('/opt/hockey/airflow/dags'); assert not b.import_errors, b.import_errors; assert 'hockey_pipeline' in b.dags"

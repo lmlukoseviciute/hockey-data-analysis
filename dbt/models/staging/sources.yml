@@ -1,0 +1,10 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: team_season_records
+  - name: ops
+    schema: ops
+    tables:
+      - name: pipeline_runs
